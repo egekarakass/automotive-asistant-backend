@@ -2,6 +2,34 @@ import { useState, useEffect } from "react";
 import EvalControls from "./EvalControls";
 import { useLang } from "../i18n";
 
+
+function MessageImage({ apiBase, token, sessionId, fileName }) {
+  const [src, setSrc] = useState(null);
+
+  useEffect(() => {
+    let objectUrl = null;
+    let cancelled = false;
+    fetch(`${apiBase}/admin/images/${sessionId}/${encodeURIComponent(fileName)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (blob && !cancelled) {
+          objectUrl = URL.createObjectURL(blob);
+          setSrc(objectUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [apiBase, token, sessionId, fileName]);
+
+  if (!src) return null;
+  return <img src={src} alt="" className="bubble-image" />;
+}
+
 function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onEvaluationChanged }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -63,6 +91,14 @@ function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onE
                   <span className="bubble-meta">
                     {m.timestamp} {m.has_image ? "📷" : ""}
                   </span>
+                  {m.has_image && m.file_path && (
+                    <MessageImage
+                      apiBase={apiBase}
+                      token={token}
+                      sessionId={sessionId}
+                      fileName={m.file_path}
+                    />
+                  )}
                   {m.question}
                 </div>
                 <div className="bubble bot-bubble">

@@ -166,6 +166,15 @@ body {
   padding: 0;
 }
 
+.bubble-image {
+  display: block;
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+
 .session-list li {
   padding: 10px 12px;
   border-radius: 8px;

@@ -249,6 +249,13 @@ async def trigger_evaluation(limit: int = 50, admin_user: str = Depends(verify_t
         "total_attempted": total
     }
 
+@app.get("/admin/images/{session_id}/{file_name}")
+def admin_image(session_id: str, file_name: str, admin_user: str = Depends(verify_token)):
+    safe_name = os.path.basename(file_name)
+    path = os.path.join(IMAGE_DIR, safe_name)
+    if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Görsel bulunamadı")
+    return FileResponse(path)
 
 @app.get("/admin/sessions")
 def list_sessions(limit: int = 50, admin_user: str = Depends(verify_token)):
@@ -279,12 +286,14 @@ def get_session_detail(session_id: str, admin_user: str = Depends(verify_token))
     cursor = conn.cursor()
 
     cursor.execute("""
-                   SELECT id, question, answer, tool_used, model_used, has_image, timestamp
+                   SELECT id, question, answer, tool_used, model_used, has_image, file_path, timestamp
                    FROM messages
                    WHERE session_id = ?
                    ORDER BY timestamp ASC
                    """, (session_id,))
     messages = [dict(r) for r in cursor.fetchall()]
+    for m in messages:
+        m["file_path"] = os.path.basename(m["file_path"]) if m.get("file_path") else None
 
     cursor.execute("""
                    SELECT api_name, request_endpoint, response_data, timestamp
