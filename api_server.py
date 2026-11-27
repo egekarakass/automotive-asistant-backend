@@ -14,7 +14,11 @@ from auth import authenticate, verify_token
 from user_auth import register_user, authenticate_user, verify_user_token, verify_user_or_bot
 from evaluator import run_evaluation_batch
 from dotenv import load_dotenv
+import uuid
+from fastapi.responses import FileResponse
 
+IMAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "downloads")
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 load_dotenv()
 
 app = FastAPI(
@@ -101,12 +105,17 @@ async def ask_vision(
     if owner_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="Bu sohbet başka bir kullanıcıya ait")
 
-    temp_file_path = f"temp_{image.filename}"
-    with open(temp_file_path, "wb") as buffer:
+    os.makedirs(IMAGE_DIR, exist_ok=True)
+    ext = os.path.splitext(image.filename or "")[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        ext = ".jpg"
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    stored_path = os.path.join(IMAGE_DIR, stored_name)
+    with open(stored_path, "wb") as buffer:
         shutil.copyfileobj(image.file, buffer)
 
     try:
-        result = ai_handler.get_vision_response(temp_file_path, caption, session_id)
+        result = ai_handler.get_vision_response(stored_path, caption, session_id)
 
         database.log_message(
             session_id=session_id,
@@ -114,7 +123,7 @@ async def ask_vision(
             username=current_user["username"],
             language=ai_handler.detect_language_for_logging(caption),
             has_image=True,
-            file_path=temp_file_path,
+            file_path=stored_name,
             question=caption,
             answer=result["response"],
             tool_used=result.get("tool_used", "None"),
@@ -123,9 +132,10 @@ async def ask_vision(
         )
 
         return ai_handler.sanitize_for_external_response(result)
-    finally:
-        if os.path.exists(temp_file_path):
-            os.remove(temp_file_path)
+    except Exception:
+        if os.path.exists(stored_path):
+            os.remove(stored_path)
+        raise
 
 
 @app.post("/ask_voice")
@@ -194,7 +204,16 @@ def my_session_detail(session_id: str, current_user: dict = Depends(verify_user_
     history = database.get_messages_since(session_id, offset=0)
     return {"session_id": session_id, "messages": history}
 
-
+@app.get("/my_images/{session_id}/{file_name}")
+def my_image(session_id: str, file_name: str, current_user: dict = Depends(verify_user_token)):
+    owner_id = database.get_session_owner(session_id)
+    if owner_id != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Bu sohbete erişim izniniz yok")
+    safe_name = os.path.basename(file_name)
+    path = os.path.join(IMAGE_DIR, safe_name)
+    if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Görsel bulunamadı")
+    return FileResponse(path)
 @app.post("/admin/login")
 def login(request: LoginRequest):
     token = authenticate(request.username, request.password)

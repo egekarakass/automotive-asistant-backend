@@ -246,7 +246,16 @@ def log_api_call(session_id, api_name, request_endpoint, response_data):
     conn.commit()
     conn.close()
 
-
+@app.get("/my_images/{session_id}/{file_name}")
+def my_image(session_id: str, file_name: str, current_user: dict = Depends(verify_user_token)):
+    owner_id = database.get_session_owner(session_id)
+    if owner_id != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Bu sohbete erişim izniniz yok")
+    safe_name = os.path.basename(file_name)
+    path = os.path.join(IMAGE_DIR, safe_name)
+    if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Görsel bulunamadı")
+    return FileResponse(path)
 
 def get_recent_history(session_id, limit=5):
     """
@@ -298,13 +307,21 @@ def get_messages_since(session_id, offset):
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT question, answer FROM messages
+        SELECT question, answer, has_image, file_path FROM messages
         WHERE session_id = ?
         ORDER BY id ASC
     ''', (session_id,))
     rows = cursor.fetchall()
     conn.close()
-    return [{"question": r[0], "answer": r[1]} for r in rows[offset:]]
+    return [
+        {
+            "question": r[0],
+            "answer": r[1],
+            "has_image": bool(r[2]),
+            "file_path": os.path.basename(r[3]) if r[3] else None,
+        }
+        for r in rows[offset:]
+    ]
 
 
 def get_summary(session_id):

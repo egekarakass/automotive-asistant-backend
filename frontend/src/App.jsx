@@ -70,10 +70,24 @@ function toggleTheme() {
       });
       if (res.status === 401) return handleLogout();
       const data = await res.json();
-      const loaded = data.messages.flatMap((m) => [
-        { content: m.question, sender: "user", type: "text", id: crypto.randomUUID() },
-        { content: m.answer, sender: "bot", type: "text", id: crypto.randomUUID() },
-      ]);
+          const loaded = (
+      await Promise.all(
+        data.messages.map(async (m) => {
+          const items = [];
+          if (m.has_image && m.file_path) {
+            const url = await fetchImageUrl(id, m.file_path);
+            if (url) {
+              items.push({ content: url, sender: "user", type: "image", id: crypto.randomUUID() });
+            }
+          }
+          if (m.question) {
+            items.push({ content: m.question, sender: "user", type: "text", id: crypto.randomUUID() });
+          }
+          items.push({ content: m.answer, sender: "bot", type: "text", id: crypto.randomUUID() });
+          return items;
+        })
+      )
+    ).flat();
       setMessages(loaded);
     } catch (err) {
       console.error(err);
@@ -150,6 +164,19 @@ function toggleTheme() {
       console.error(err);
     }
   }
+
+async function fetchImageUrl(sid, fileName) {
+  try {
+    const res = await fetch(
+      `${API_BASE}/my_images/${sid}/${encodeURIComponent(fileName)}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
 
   function handleImageChange(e) {
     const file = e.target.files[0];
