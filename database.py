@@ -246,16 +246,6 @@ def log_api_call(session_id, api_name, request_endpoint, response_data):
     conn.commit()
     conn.close()
 
-@app.get("/my_images/{session_id}/{file_name}")
-def my_image(session_id: str, file_name: str, current_user: dict = Depends(verify_user_token)):
-    owner_id = database.get_session_owner(session_id)
-    if owner_id != current_user["user_id"]:
-        raise HTTPException(status_code=403, detail="Bu sohbete erişim izniniz yok")
-    safe_name = os.path.basename(file_name)
-    path = os.path.join(IMAGE_DIR, safe_name)
-    if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="Görsel bulunamadı")
-    return FileResponse(path)
 
 def get_recent_history(session_id, limit=5):
     """

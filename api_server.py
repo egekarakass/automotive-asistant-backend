@@ -204,6 +204,8 @@ def my_session_detail(session_id: str, current_user: dict = Depends(verify_user_
     history = database.get_messages_since(session_id, offset=0)
     return {"session_id": session_id, "messages": history}
 
+
+
 @app.get("/my_images/{session_id}/{file_name}")
 def my_image(session_id: str, file_name: str, current_user: dict = Depends(verify_user_token)):
     owner_id = database.get_session_owner(session_id)
