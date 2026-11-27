@@ -246,6 +246,16 @@ def log_api_call(session_id, api_name, request_endpoint, response_data):
     conn.commit()
     conn.close()
 
+def session_has_file(session_id, file_name):
+    conn = sqlite3.connect(DB_NAME)
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM messages WHERE session_id = ? AND file_path = ? LIMIT 1",
+            (session_id, file_name),
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
 
 def get_recent_history(session_id, limit=5):
     """
