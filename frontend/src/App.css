@@ -493,3 +493,17 @@ body {
 
   .auth-box { width: 90%; max-width: 340px; padding: 28px 22px; }
 }
+
+@media (max-width: 768px) {
+  .chat-topbar {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+  .sidebar {
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-screen {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
