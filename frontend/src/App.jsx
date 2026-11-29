@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
 import { t, getLang, setLang } from "./i18n";
+import { Capacitor } from "@capacitor/core";
+import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -99,7 +101,35 @@ function toggleTheme() {
     }
   }
 
-  function speak(text, id) {
+    async function speak(text, id) {
+    const lang = /[çğıöşüÇĞİÖŞÜ]/.test(text) ? "tr-TR" : "en-US";
+    const clean = text.replace(/^\s*[-•]\s+/gm, "");
+
+    if (Capacitor.isNativePlatform()) {
+      if (speakingId === id) {
+        await TextToSpeech.stop().catch(() => {});
+        setSpeakingId(null);
+        return;
+      }
+      try {
+        await TextToSpeech.stop().catch(() => {});
+        setSpeakingId(id);
+        await TextToSpeech.speak({
+          text: clean,
+          lang,
+          rate: 1.0,
+          pitch: 1.0,
+          volume: 1.0,
+          category: "ambient",
+        });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setSpeakingId((cur) => (cur === id ? null : cur));
+      }
+      return;
+    }
+
     if (!("speechSynthesis" in window)) return;
     if (speakingId === id) {
       window.speechSynthesis.cancel();
@@ -107,8 +137,8 @@ function toggleTheme() {
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = /[çğıöşüÇĞİÖŞÜ]/.test(text) ? "tr-TR" : "en-US";
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = lang;
     utterance.onend = () => setSpeakingId(null);
     window.speechSynthesis.speak(utterance);
     setSpeakingId(id);
@@ -323,7 +353,7 @@ async function fetchImageUrl(sid, fileName) {
 
         <form className="input-row" onSubmit={handleSubmit}>
           <button type="button" className={`mic-button ${isRecording ? "recording" : ""}`} onClick={toggleRecording}>
-            🎤
+            {isRecording ? "⏹" : "🎤"}
           </button>
           <button type="button" className="image-button" onClick={() => fileInputRef.current.click()}>
             📷
@@ -332,7 +362,7 @@ async function fetchImageUrl(sid, fileName) {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t("placeholder", lang)}
+            placeholder={isRecording ? (lang === "tr" ? "🔴 Kayıt yapılıyor..." : "🔴 Recording...") : t("placeholder", lang)}
             autoComplete="off"
           />
           <button type="submit">{t("send", lang)}</button>

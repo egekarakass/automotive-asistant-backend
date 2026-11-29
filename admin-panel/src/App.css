@@ -487,3 +487,11 @@ body {
   color: var(--text-primary);
   font-size: 12px;
 }
+
+@media (max-width: 768px) {
+  .input-row {
+    padding: 6px 10px calc(4px + env(safe-area-inset-bottom, 0px) * 0.4);
+    gap: 6px;
+  }
+  .input-row button { min-width: 42px; height: 42px; }
+}
