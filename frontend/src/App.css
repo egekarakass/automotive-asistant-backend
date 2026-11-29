@@ -130,7 +130,8 @@ body {
 /* ============ APP SHELL (full page, sidebar + chat) ============ */
 .app-shell {
   display: flex;
-  height: 100vh;
+  height: 100vh;      /* eski tarayıcılar için kalsın */
+  height: 100dvh;     /* mobil için doğru yükseklik */
   width: 100%;
 }
 
@@ -413,4 +414,82 @@ body {
 
 .theme-toggle:hover {
   background: var(--bg-sidebar-hover);
+}
+
+/* ============ MOBİL UYUM ============ */
+.auth-screen { height: 100vh; height: 100dvh; }
+.app-shell { overflow: hidden; }
+
+.menu-btn,
+.sidebar-backdrop { display: none; }
+
+.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chat-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.messages, .message, .sidebar-item { text-align: left; }
+.message { overflow-wrap: anywhere; }
+
+.lang-toggle {
+  background: var(--bg-chat);
+  border-color: var(--border-color);
+  color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-chat);
+    color: var(--text-primary);
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: min(82vw, 300px);
+    min-width: 0;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
+  }
+  .sidebar.open { transform: translateX(0); }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .sidebar-backdrop.show { opacity: 1; pointer-events: auto; }
+
+  .chat-topbar { padding: 8px 12px; }
+  .chat-title { font-size: 15px; }
+  .topbar-actions { flex-shrink: 0; }
+
+  .messages { padding: 12px; }
+  .message { max-width: 88%; }
+  .pending-image { padding: 0 12px; }
+
+  .input-row {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .input-row input { min-width: 0; font-size: 16px; }   /* 16px: Android'in yakınlaştırmasını önler */
+  .input-row button { min-width: 44px; height: 44px; padding: 0 10px; }
+
+  .auth-box { width: 90%; max-width: 340px; padding: 28px 22px; }
 }

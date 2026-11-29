@@ -1,20 +1,27 @@
 import { useState, useEffect } from "react";
 import { t } from "../i18n";
 
-function Sidebar({ apiBase, token, lang, currentSessionId, onSelectSession, onNewChat, username, onLogout, refreshKey }) {
+function Sidebar({ apiBase, token, lang, currentSessionId, onSelectSession, onNewChat, username, onLogout, refreshKey, open }) {
   const [sessions, setSessions] = useState([]);
 
   useEffect(() => {
+    if (!token) return;
     fetch(`${apiBase}/my_sessions`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => res.json())
-      .then(setSessions)
+      .then((res) => {
+        if (res.status === 401) {
+          onLogout();
+          return [];
+        }
+        return res.json();
+      })
+      .then((data) => setSessions(Array.isArray(data) ? data : []))
       .catch(() => setSessions([]));
   }, [apiBase, token, refreshKey]);
 
   return (
-    <div className="sidebar">
+    <div className={`sidebar ${open ? "open" : ""}`}>
       <button className="new-chat-btn" onClick={onNewChat}>
         {t("newChat", lang)}
       </button>

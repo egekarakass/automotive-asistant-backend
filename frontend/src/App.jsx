@@ -18,6 +18,7 @@ export default function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [pendingImage, setPendingImage] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
@@ -58,18 +59,22 @@ function toggleTheme() {
   }
 
   function handleNewChat() {
+    setSidebarOpen(false);
     setSessionId(crypto.randomUUID());
     setMessages([]);
   }
 
   async function handleSelectSession(id) {
+    setSidebarOpen(false);
     setSessionId(id);
     try {
       const res = await fetch(`${API_BASE}/my_sessions/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.status === 401) return handleLogout();
+      if (!res.ok) return;
       const data = await res.json();
+      if (!Array.isArray(data.messages)) return;
           const loaded = (
       await Promise.all(
         data.messages.map(async (m) => {
@@ -261,13 +266,22 @@ async function fetchImageUrl(sid, fileName) {
         onSelectSession={handleSelectSession}
         onNewChat={handleNewChat}
         username={username}
-        onLogout={handleLogout}
-        refreshKey={sidebarRefresh}
+        onLogout={handleLogout}refreshKey={sidebarRefresh}
+        open={sidebarOpen}
+      />
+      <div
+        className={`sidebar-backdrop ${sidebarOpen ? "show" : ""}`}
+        onClick={() => setSidebarOpen(false)}
       />
 
       <div className="chat-main">
         <div className="chat-topbar">
-          <span className="chat-title">{t("appTitle", lang)}</span>
+          <div className="topbar-left">
+            <button className="menu-btn" onClick={() => setSidebarOpen(true)} aria-label="Menu">
+              ☰
+            </button>
+            <span className="chat-title">{t("appTitle", lang)}</span>
+          </div>
       <div className="topbar-actions">
         <button className="theme-toggle" onClick={toggleTheme}>
       {theme === "light" ? "🌙" : "☀️"}
