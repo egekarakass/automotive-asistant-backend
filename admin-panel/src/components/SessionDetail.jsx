@@ -55,13 +55,18 @@ function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onE
         setDetail(data);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        setDetail(null);
+        setLoading(false);
+      });
   }, [apiBase, token, sessionId, refreshKey]);
 
   if (!sessionId) {
     return <div className="session-detail empty">{t("selectConversation")}</div>;
   }
-  if (loading) return <div className="session-detail">{t("loading")}</div>;
+  if (loading || (detail && detail.session_id !== sessionId)) {
+    return <div className="session-detail">{t("loading")}</div>;
+  }
   if (!detail) return <div className="session-detail">{t("noData")}</div>;
 
   return (
@@ -91,14 +96,14 @@ function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onE
                   <span className="bubble-meta">
                     {m.timestamp} {m.has_image ? "📷" : ""}
                   </span>
-                  {m.has_image && m.file_path && (
+                  {m.has_image && m.file_path ? (
                     <MessageImage
                       apiBase={apiBase}
                       token={token}
                       sessionId={sessionId}
                       fileName={m.file_path}
                     />
-                  )}
+                  ) : null}
                   {m.question}
                 </div>
                 <div className="bubble bot-bubble">
