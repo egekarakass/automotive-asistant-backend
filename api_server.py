@@ -94,7 +94,7 @@ def ask(request: TextRequest, current_user: dict = Depends(verify_user_or_bot)):
 
 
 @app.post("/ask_vision")
-async def ask_vision(
+def ask_vision(
         image: UploadFile = File(...),
         caption: str = Form(""),
         session_id: str = Form(None),
@@ -139,7 +139,7 @@ async def ask_vision(
 
 
 @app.post("/ask_voice")
-async def ask_voice(
+def ask_voice(
         audio: UploadFile = File(...),
         session_id: str = Form(None),
         current_user: dict = Depends(verify_user_or_bot)
@@ -149,7 +149,8 @@ async def ask_voice(
     if owner_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="Bu sohbet başka bir kullanıcıya ait")
 
-    temp_file_path = f"temp_voice_{audio.filename}"
+    ext = os.path.splitext(audio.filename or "")[1] or ".webm"
+    temp_file_path = f"temp_voice_{uuid.uuid4().hex}{ext}"
     with open(temp_file_path, "wb") as buffer:
         shutil.copyfileobj(audio.file, buffer)
 
