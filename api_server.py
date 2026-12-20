@@ -19,6 +19,11 @@ from fastapi.responses import FileResponse
 
 IMAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "downloads")
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+AUDIO_EXTS = {".webm", ".ogg", ".oga", ".m4a", ".mp4", ".mp3", ".wav"}
+MEDIA_TYPES = {
+    ".webm": "audio/webm", ".ogg": "audio/ogg", ".oga": "audio/ogg",
+    ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav",
+}
 load_dotenv()
 
 app = FastAPI(
@@ -149,13 +154,18 @@ def ask_voice(
     if owner_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="Bu sohbet başka bir kullanıcıya ait")
 
-    ext = os.path.splitext(audio.filename or "")[1] or ".webm"
-    temp_file_path = f"temp_voice_{uuid.uuid4().hex}{ext}"
-    with open(temp_file_path, "wb") as buffer:
+    os.makedirs(IMAGE_DIR, exist_ok=True)
+    ext = os.path.splitext(audio.filename or "")[1].lower()
+    if ext not in AUDIO_EXTS:
+        ext = ".webm"
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    stored_path = os.path.join(IMAGE_DIR, stored_name)
+    with open(stored_path, "wb") as buffer:
         shutil.copyfileobj(audio.file, buffer)
 
+    keep_file = False
     try:
-        transcribed_text, _ = transcribe_audio(temp_file_path)
+        transcribed_text, _ = transcribe_audio(stored_path)
         print(f"[VOICE DEBUG] Transcribed: {transcribed_text!r}")
         if not transcribed_text:
             return {
@@ -171,20 +181,21 @@ def ask_voice(
             username=current_user["username"],
             language=ai_handler.detect_language_for_logging(transcribed_text),
             has_image=False,
-            file_path=temp_file_path,
+            file_path=stored_name,
             question=f"[voice] {transcribed_text}",
             answer=result["response"],
             tool_used=result.get("tool_used", "None"),
             model_used=result.get("model_used", "None"),
             token_usage=result.get("token_usage", 0)
         )
+        keep_file = True
 
         sanitized = ai_handler.sanitize_for_external_response(result)
         sanitized["transcribed_text"] = transcribed_text
         return sanitized
     finally:
-        if os.path.exists(temp_file_path):
-            os.remove(temp_file_path)
+        if not keep_file and os.path.exists(stored_path):
+            os.remove(stored_path)
 
 
 class LoginRequest(BaseModel):
@@ -216,7 +227,7 @@ def my_image(session_id: str, file_name: str, current_user: dict = Depends(verif
     path = os.path.join(IMAGE_DIR, safe_name)
     if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="Görsel bulunamadı")
-    return FileResponse(path)
+    return FileResponse(path, media_type=MEDIA_TYPES.get(os.path.splitext(safe_name)[1].lower()))
 @app.post("/admin/login")
 def login(request: LoginRequest):
     token = authenticate(request.username, request.password)
@@ -256,7 +267,7 @@ def admin_image(session_id: str, file_name: str, admin_user: str = Depends(verif
     path = os.path.join(IMAGE_DIR, safe_name)
     if not database.session_has_file(session_id, safe_name) or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="Görsel bulunamadı")
-    return FileResponse(path)
+    return FileResponse(path, media_type=MEDIA_TYPES.get(os.path.splitext(safe_name)[1].lower()))
 
 @app.get("/admin/sessions")
 def list_sessions(limit: int = 50, admin_user: str = Depends(verify_token)):

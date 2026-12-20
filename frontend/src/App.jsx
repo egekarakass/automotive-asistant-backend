@@ -81,14 +81,17 @@ function toggleTheme() {
       await Promise.all(
         data.messages.map(async (m) => {
           const items = [];
-          if (m.has_image && m.file_path) {
-            const url = await fetchImageUrl(id, m.file_path);
+          const fp = m.file_path;
+          const isAudio = !!fp && /\.(webm|ogg|oga|m4a|mp4|mp3|wav)$/i.test(fp);
+          if (fp && !fp.startsWith("temp_") && (m.has_image || isAudio)) {
+            const url = await fetchImageUrl(id, fp);
             if (url) {
-              items.push({ content: url, sender: "user", type: "image", id: crypto.randomUUID() });
+              items.push({ content: url, sender: "user", type: isAudio ? "audio" : "image", id: crypto.randomUUID() });
             }
           }
-          if (m.question) {
-            items.push({ content: m.question, sender: "user", type: "text", id: crypto.randomUUID() });
+          const q = (m.question || "").replace(/^\[voice\]\s*/, "");
+          if (q) {
+            items.push({ content: q, sender: "user", type: "text", id: crypto.randomUUID() });
           }
           items.push({ content: m.answer, sender: "bot", type: "text", id: crypto.randomUUID() });
           return items;

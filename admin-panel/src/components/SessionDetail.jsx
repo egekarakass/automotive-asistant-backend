@@ -3,7 +3,7 @@ import EvalControls from "./EvalControls";
 import { useLang } from "../i18n";
 
 
-function MessageImage({ apiBase, token, sessionId, fileName }) {
+function MessageImage({ apiBase, token, sessionId, fileName, audio }) {
   const [src, setSrc] = useState(null);
 
   useEffect(() => {
@@ -27,7 +27,9 @@ function MessageImage({ apiBase, token, sessionId, fileName }) {
   }, [apiBase, token, sessionId, fileName]);
 
   if (!src) return null;
-  return <img src={src} alt="" className="bubble-image" />;
+  return audio
+    ? <audio controls src={src} className="bubble-audio" />
+    : <img src={src} alt="" className="bubble-image" />;
 }
 
 function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onEvaluationChanged }) {
@@ -96,14 +98,23 @@ function SessionDetail({ apiBase, sessionId, refreshKey, token, onAuthError, onE
                   <span className="bubble-meta">
                     {m.timestamp} {m.has_image ? "📷" : ""}
                   </span>
-                  {m.has_image && m.file_path ? (
-                    <MessageImage
-                      apiBase={apiBase}
-                      token={token}
-                      sessionId={sessionId}
-                      fileName={m.file_path}
-                    />
-                  ) : null}
+                  {(() => {
+                    const fp = m.file_path;
+                    const isAudio = !!fp && /\.(webm|ogg|oga|m4a|mp4|mp3|wav)$/i.test(fp);
+                    if (fp && !fp.startsWith("temp_") && (m.has_image || isAudio)) {
+                      return (
+                        <MessageImage
+                          apiBase={apiBase}
+                          token={token}
+                          sessionId={sessionId}
+                          fileName={fp}
+                          audio={isAudio}
+                        />
+                      );
+                    }
+                    if (m.has_image) return <div className="bubble-meta">📷 (görsel saklanmamış)</div>;
+                    return null;
+                  })()}
                   {m.question}
                 </div>
                 <div className="bubble bot-bubble">
