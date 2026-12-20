@@ -14,6 +14,30 @@ load_dotenv()
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
 
+
+class typing_indicator:
+    """İstek sürerken Telegram'da 'yazıyor...' göstergesini açık tutar."""
+    def __init__(self, chat_id, action="typing"):
+        self.chat_id = chat_id
+        self.action = action
+        self._stop = threading.Event()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                bot.send_chat_action(self.chat_id, self.action)
+            except Exception:
+                pass
+            self._stop.wait(4)
+
+    def __enter__(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+
+
 # Ensure database and tables are ready
 database.initialize_database()
 
@@ -116,11 +140,12 @@ def handle_all_messages(message):
 
     bot.send_chat_action(message.chat.id, 'typing')
 
-    ai_result = _call_api(
-        "/ask", user_id,
-        json={"message": user_question, "session_id": session_id},
-        timeout=120,
-    )
+    with typing_indicator(message.chat.id):
+        ai_result = _call_api(
+            "/ask", user_id,
+            json={"message": user_question, "session_id": session_id},
+            timeout=120,
+        )
     bot_response = (
         ai_result["response"] if ai_result
         else "Üzgünüm, sunucuya ulaşamadım. Lütfen tekrar deneyin."
@@ -146,7 +171,8 @@ def handle_photo_message(message):
     files = {"image": (f"{message.message_id}.jpg", downloaded_file)}
     data = {"caption": caption, "session_id": session_id}
 
-    ai_result = _call_api("/ask_vision", user_id, files=files, data=data, timeout=180)
+    with typing_indicator(message.chat.id):
+        ai_result = _call_api("/ask_vision", user_id, files=files, data=data, timeout=180)
     bot_response = (
         ai_result["response"] if ai_result
         else "Üzgünüm, fotoğrafı işlerken sunucuya ulaşamadım. Lütfen tekrar deneyin."
@@ -168,7 +194,8 @@ def handle_voice_message(message):
     files = {"audio": (f"{message.message_id}.ogg", downloaded_file)}
     data = {"session_id": session_id}
 
-    ai_result = _call_api("/ask_voice", user_id, files=files, data=data, timeout=300)
+    with typing_indicator(message.chat.id):
+        ai_result = _call_api("/ask_voice", user_id, files=files, data=data, timeout=300)
     bot_response = (
         ai_result["response"] if ai_result
         else "Üzgünüm, sesli mesajı işlerken sunucuya ulaşamadım. Lütfen tekrar deneyin."

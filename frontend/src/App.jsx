@@ -21,6 +21,7 @@ export default function App() {
   const [pendingImage, setPendingImage] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pending, setPending] = useState(0);
 
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
@@ -29,7 +30,7 @@ export default function App() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, pending]);
 
   function toggleLang() {
     const newLang = lang === "tr" ? "en" : "tr";
@@ -159,6 +160,7 @@ function toggleTheme() {
     addMessage(message, "user", "text");
     setInput("");
 
+    setPending((p) => p + 1);
     try {
       const res = await fetch(`${API_BASE}/ask`, {
         method: "POST",
@@ -173,6 +175,8 @@ function toggleTheme() {
     } catch (err) {
       addMessage(t("connectionError", lang), "bot", "text");
       console.error(err);
+    } finally {
+      setPending((p) => p - 1);
     }
   }
 
@@ -186,6 +190,7 @@ function toggleTheme() {
     formData.append("caption", caption || "");
     formData.append("session_id", sessionId);
 
+    setPending((p) => p + 1);
     try {
       const res = await fetch(`${API_BASE}/ask_vision`, {
         method: "POST",
@@ -200,6 +205,8 @@ function toggleTheme() {
     } catch (err) {
       addMessage(t("imageError", lang), "bot", "text");
       console.error(err);
+    } finally {
+      setPending((p) => p - 1);
     }
   }
 
@@ -247,6 +254,7 @@ async function fetchImageUrl(sid, fileName) {
         formData.append("audio", audioBlob, "voice.webm");
         formData.append("session_id", sessionId);
 
+        setPending((p) => p + 1);
         try {
           const res = await fetch(`${API_BASE}/ask_voice`, {
             method: "POST",
@@ -262,6 +270,8 @@ async function fetchImageUrl(sid, fileName) {
         } catch (err) {
           addMessage(t("voiceError", lang), "bot", "text");
           console.error(err);
+        } finally {
+          setPending((p) => p - 1);
         }
       };
 
@@ -344,6 +354,11 @@ async function fetchImageUrl(sid, fileName) {
               )}
             </div>
           ))}
+          {pending > 0 && (
+            <div className="message bot typing" aria-label={lang === "tr" ? "Düşünüyor" : "Thinking"}>
+              <span></span><span></span><span></span>
+            </div>
+          )}
           <div ref={messagesEndRef} />
         </div>
 
