@@ -386,7 +386,7 @@ def _strip_markdown(text):
     if not text:
         return text
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", text)        # [text](url) -> text (url)
-    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^[ \t]{0,3}#{1,6}[ \t]*", "", text, flags=re.MULTILINE)
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     text = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"\1", text)
     text = re.sub(r"`([^`]*)`", r"\1", text)
@@ -1606,7 +1606,10 @@ def _enforce_deterministic_status_lines(answer_text, tool_call_records, tools_us
     is_english = detected_lang == "english"
 
     text = re.sub(r"\([^)]*\b(API|hata|error)\b[^)]*\)", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s{2,}", " ", text).strip()
+    # Only collapse spaces/tabs: \s would also swallow the blank lines
+    # that separate city/vehicle blocks.
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"[ \t]+(?=\r?\n)", "", text).strip()
 
     speculative_patterns = [
         r"[^.]*\b(genellikle|bu durum|bu genellikle|muhtemelen)\b[^.]*NHTSA[^.]*\.",
@@ -1668,7 +1671,7 @@ def _ensure_blank_line_between_vehicles(text):
     """
     if not text:
         return text
-    pattern = re.compile(r"(?<!\n\n)\n((?:19|20)\d{2}\s+[A-ZÇĞİÖŞÜ][\wçğıöşü]*(?:\s+[\wçğıöşü]+){0,3}:)")
+    pattern = re.compile(r"(?<!\n)\n((?:19|20)\d{2}\s+[A-ZÇĞİÖŞÜ][\wçğıöşü]*(?:\s+[\wçğıöşü]+){0,3}:)")
     text = pattern.sub(r"\n\n\1", text)
     return text
 
