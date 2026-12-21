@@ -268,14 +268,14 @@ body {
 
 .messages {
   flex: 1;
-  padding: 24px;
+  padding: 24px max(24px, calc((100% - 900px) / 2));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: 900px;
+  max-width: none;
   width: 100%;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .message {
@@ -533,6 +533,11 @@ body {
   background: currentColor;
   opacity: 0.35;
   animation: typing-dot 1.2s infinite ease-in-out;
+}
+
+.messages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 .message.typing span:nth-child(2) { animation-delay: 0.15s; }
